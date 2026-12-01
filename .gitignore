@@ -23,3 +23,6 @@ excel_content.txt
 read_excel.py
 *.xlsx
 *.txt
+.vscode/
+pyrightconfig.json
+

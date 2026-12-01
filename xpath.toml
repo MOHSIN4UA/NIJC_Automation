@@ -343,7 +343,7 @@ scroll_to_bottom_script = "window.scrollTo(0, document.body.scrollHeight)"
 horizontal_scroll_table_script = "document.querySelectorAll('.MuiDataGrid-virtualScroller, .MuiTableContainer-root').forEach(el => el.scrollLeft = 1000)"
 
 [user_dashboard]
-login_url = "https://qa-dashboard.azurehosted.app/login"
+login_url = "https://qa-dashboard.trirect.com/login"
 email_input = "//input[@id='identifier']"
 password_input = "//input[@id='password']"
 login_btn = "//button[contains(., 'Login')]"
@@ -399,6 +399,7 @@ search_input_apt = "xpath=//input[@placeholder='Search by name']"
 # Table
 appointment_row = "xpath=//tr[contains(@class, 'MuiTableRow-root')]"
 status_cell = "xpath=.//td[7]" # Status is the 7th column
+status_dropdown = "xpath=.//td[7]//input | .//td[7]//div[@role='combobox'] | .//td[7]//div[contains(@class, 'MuiSelect-select')] | .//td[7]//*[contains(@class, 'MuiInputBase-input')]"
 action_menu_btn = "xpath=.//td[last()]//button"
 assigned_to_dropdown = "xpath=.//input[@placeholder='Select assignee'] | .//div[contains(@class, 'MuiAutocomplete-root')] | .//div[contains(@class, 'MuiSelect-select')]"
 # Wrapper used to read the dropdown's aria-disabled state (autocomplete root)
@@ -407,20 +408,20 @@ assigned_to_wrapper = "xpath=.//div[contains(@class, 'MuiAutocomplete-root')]"
 assignee_option_first = "xpath=//li[@role='menuitem' and contains(@class, 'MuiMenuItem-root')]"
 
 # Action Menu Options
-approve_option = "xpath=//li[@role='menuitem' and .//p[text()='Approve']]"
-reject_option = "xpath=//li[@role='menuitem' and .//p[text()='Reject']]"
-reschedule_option = "xpath=//li[@role='menuitem' and .//p[text()='Reschedule']]"
-cancel_option = "xpath=//li[@role='menuitem' and .//p[text()='Cancel']]"
-notes_option = "xpath=//li[@role='menuitem' and .//p[text()='Notes']]"
-details_option = "xpath=//li[@role='menuitem' and .//p[text()='Details']]"
+approve_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Approve')]"
+reject_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Reject')]"
+reschedule_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Reschedule')]"
+cancel_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Cancel')]"
+notes_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Notes')]"
+details_option = "xpath=//li[@role='menuitem' and contains(normalize-space(), 'Details')]"
 
 # Dialogs and Drawers
 reject_dialog = "xpath=//div[@role='dialog' and .//*[contains(text(), 'Reject')]]"
 reject_reason_dropdown = "xpath=.//div[@id='reject_reason'] | .//input[@name='reason'] | .//div[contains(@id, 'reason')]"
 reject_note_textarea = "xpath=.//textarea[@name='rejectionNote'] | .//textarea[@name='note']"
-reject_submit_btn = "xpath=.//button[text()='Reject' or text()='Submit']"
+reject_submit_btn = "xpath=.//button[contains(normalize-space(), 'Reject') or contains(normalize-space(), 'Submit')] | //button[@type='submit']"
 
-appointment_details_drawer = "xpath=//div[contains(@class, 'MuiDrawer-root') and .//*[contains(text(), 'Appointment Details')]]"
+appointment_details_drawer = "xpath=//div[contains(@class, 'MuiDrawer-root') and .//*[contains(text(), 'Appointment Details')]] | //div[contains(@class, 'MuiContainer-root') or contains(@class, 'MuiBox-root')][.//*[contains(text(), 'Appointment Details')]] | //div[@role='region']"
 
 # Notes dialog (opened from action-menu → Notes). The dialog renders the
 # textarea directly — there is no separate 'Add Note' button. The save
@@ -433,15 +434,15 @@ reject_validation_error = "xpath=//*[contains(@class,'MuiFormHelperText-root') a
 
 # Specific Internal-Notes dialog validation errors (exact text observed in
 # this build — kept here so a UI copy-change is a one-line update).
-note_required_error = "xpath=//p[normalize-space()='Note is required']"
-note_over_limit_error = "xpath=//p[normalize-space()='Note cannot exceed {max} characters']"
+note_required_error = "xpath=//*[contains(normalize-space(), 'Note is required')]"
+note_over_limit_error = "xpath=//*[contains(normalize-space(), 'Note cannot exceed') and contains(normalize-space(), '{max}')]"
 
 # Internal-Notes dialog body markers
 notes_no_notes_msg = "xpath=//*[normalize-space()='No notes available']"
 
 # Specific over-limit error copy displayed by the Reject/Note dialogs
 # (parameterized by the configured max — default 500).
-note_max_length_error = "xpath=//p[text()='Note cannot exceed {max} characters']"
+note_max_length_error = "xpath=//*[contains(normalize-space(), 'Note cannot exceed') and contains(normalize-space(), '{max}')]"
 
 # Generic 'Cancel' button used inside dialogs to dismiss them
 dialog_cancel_btn = "xpath=//button[normalize-space(.)='Cancel']"
@@ -455,14 +456,14 @@ missing_slot_modal_cancel_btn = "xpath=//div[@role='dialog']//button[normalize-s
 # `calendar_grid_root` matches the SLOT header text rendered by the custom
 # week-view grid (this app doesn't use react-big-calendar).
 appointments_table = "css=table"
-calendar_grid_root = "xpath=//*[normalize-space(.)='SLOT']"
+calendar_grid_root = "xpath=//*[normalize-space(.)='SLOT'] | //button[normalize-space()='Week'] | //button[normalize-space()='Days'] | //div[contains(@class, 'calendar')]"
 
 # 'Select assignee' placeholder shown when an appointment has no assignee
 assignee_placeholder_text = "Select assignee"
-drawer_approve_btn = "xpath=.//button[@id='approve_appointment']"
-drawer_reject_btn = "xpath=.//button[@id='reject_appointment']"
-drawer_reschedule_btn = "xpath=.//button[@id='reschedule_appointment']"
-drawer_cancel_btn = "xpath=//button[@id='cancel_appointment' and contains(., 'Cancel Appointment')]"
+drawer_approve_btn = "xpath=.//button[@id='approve_appointment' or contains(normalize-space(), 'Approve')]"
+drawer_reject_btn = "xpath=.//button[@id='reject_appointment' or contains(normalize-space(), 'Reject')]"
+drawer_reschedule_btn = "xpath=.//button[@id='reschedule_appointment' or contains(normalize-space(), 'Reschedule')]"
+drawer_cancel_btn = "xpath=.//button[@id='cancel_appointment' or contains(normalize-space(), 'Cancel Appointment')]"
 
 reschedule_submit_btn = "xpath=//button[@id='submit' or contains(., 'Reschedule')]"
 success_toast = "xpath=//*[contains(translate(text(), 'SUCCESSFULLY', 'successfully'), 'successfully') or contains(text(), 'Approved') or contains(text(), 'Cancelled') or contains(text(), 'Canceled') or contains(text(), 'Saved') or contains(text(), 'created')]"
@@ -751,5 +752,218 @@ save_btn = "xpath=//button[@id='submit'] | //button[contains(.,'Save')]"
 [eligibility_questions]
 eligibility_header_text = "xpath=//*[contains(text(), 'As a non profit organization')]"
 cancel_btn = "xpath=//button[text()='Cancel']"
+
+[rules_engine]
+# Navigation & Checklist Library Page
+checklist_library_url_path = "/system-settings/document-list-builder"
+checklist_rules_validations_path = "/system-settings/rules-validations"
+checklist_library_menu = "//a[.//span[contains(text(), 'Checklist') or contains(text(), 'Document List Builder') or contains(text(), 'Document Checklists')]] | //span[contains(text(), 'Document Checklists')]/ancestor::a"
+checklist_page_header = "//main//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6 or contains(@class, 'MuiTypography')][contains(text(), 'Document Checklists') or contains(text(), 'Document List Builder')] | //main//*[text()='Document Checklists']"
+create_checklist_btn = "//button[contains(., 'New checklist') or @id='create-checklist-btn']"
+checklist_search_input = "//input[@id='checklist-library-search' or @name='search']"
+checklist_status_filter = "//input[@id='checklist-library-status-filter' or @name='status']"
+checklist_category_filter = "//input[@id='checklist-library-category-filter' or @name='category']"
+checklist_sort_select = "//input[@id='checklist-library-sort' or @name='sort']"
+checklist_table_rows = "//tr[contains(@class, 'MuiTableRow-root') and parent::tbody] | //table//tbody//tr"
+checklist_row_by_name = "//tr[.//td[contains(normalize-space(.), '{name}')]]"
+checklist_action_menu = "//button[contains(@aria-label, 'Action') or contains(@aria-label, 'more') or contains(@class, 'MuiIconButton')]"
+checklist_edit_option = "//li[contains(normalize-space(), 'Edit')]"
+checklist_view_option = "//li[contains(normalize-space(), 'View')]"
+checklist_delete_option = "//li[contains(normalize-space(), 'Delete')]"
+checklist_status_indicator = ".//span[contains(@class, 'MuiChip-label')]"
+checklist_table_sort_name = "//th[contains(., 'Name')]//button | //th[contains(., 'Name')]"
+access_denied_banner = "//*[contains(text(), 'Access Denied') or contains(text(), 'Unauthorized') or contains(text(), 'not authorized') or contains(text(), 'Forbidden') or contains(text(), '404')]"
+
+# Builder - Step 1: Basic Information
+checklist_name_input = "//input[@id='checklist-name' or @name='name']"
+checklist_description_input = "//textarea[@id='checklist-description' or @name='description']"
+checklist_category_select = "//input[@id='checklist-category' or @name='category']"
+client_instructions_en = "//textarea[@id='checklist-instrEn' or @name='instrEn']"
+client_instructions_es = "//textarea[@id='checklist-instrEs' or @name='instrEs']"
+client_instructions_fr = "//textarea[@id='checklist-instrFr' or @name='instrFr']"
+client_instructions_ht = "//textarea[@id='checklist-instrHt' or @name='instrHt']"
+client_instructions_ar = "//textarea[@id='checklist-instrAr' or @name='instrAr']"
+char_counter_2000 = "//*[contains(text(), '/ 2000') or contains(text(), 'Maximum 2000 characters')]"
+save_draft_btn = "//button[contains(., 'Save as Draft') or @id='save-draft']"
+builder_next_btn = "//button[contains(., 'Next')]"
+builder_back_btn = "//button[contains(., 'Back')]"
+builder_cancel_btn = "//button[contains(., 'Cancel')]"
+builder_step_indicator = "//*[contains(@class, 'MuiStepLabel-label') or contains(@class, 'MuiTypography')][contains(., 'Basic Info') or contains(., 'Requirements') or contains(., 'Review')]"
+view_mode_readonly_indicator = "//*[@readonly or @disabled or contains(@class, 'Mui-disabled')]"
+
+# Builder - Step 2: Sections & Documents
+add_section_btn = "//button[contains(., '+ Add section') or contains(., 'Add section')]"
+section_title_input = "//input[contains(@id, 'section') and contains(@id, 'title') or @name='sectionTitle' or contains(@placeholder, 'Section heading') or @name='title']"
+section_desc_input = "//textarea[contains(@id, 'section') or contains(@placeholder, 'description') or @name='description']"
+section_container = "//div[contains(@class, 'section-container') or contains(@class, 'MuiAccordion-root') or contains(@class, 'MuiPaper-root')]"
+section_delete_btn = "//button[contains(@aria-label, 'Delete') or .//*[contains(@data-testid, 'Delete')]]"
+section_reorder_handle = "//*[contains(@class, 'drag-handle') or contains(@data-testid, 'DragIndicator') or @aria-label='Reorder']"
+add_document_btn = "//button[contains(., '+ Add document') or contains(., 'Add document')]"
+document_type_select = "//input[contains(@id, 'document') or @name='documentType'] | //div[contains(@id, 'document-type')]"
+doc_rule_mandatory_radio = "//input[@type='radio' and (@value='MANDATORY' or @value='Mandatory')]"
+doc_rule_optional_radio = "//input[@type='radio' and (@value='OPTIONAL' or @value='Optional')]"
+doc_rule_conditional_radio = "//input[@type='radio' and (@value='CONDITIONAL' or @value='Conditional')]"
+doc_item_row = "//div[contains(@class, 'document-item-row') or @data-testid='qa-document-item']"
+duplicate_doc_error = "//*[contains(text(), 'already added') or contains(text(), 'duplicate') or contains(text(), 'already exists')]"
+
+# Conditional Rules Builder
+add_condition_btn = "//button[contains(., '+ Add condition') or contains(., 'Add condition') or contains(., 'Add Condition')]"
+add_condition_group_btn = "//button[contains(., '+ Add condition group') or contains(., 'Add Condition Group')]"
+condition_attribute_select = "//input[contains(@id, 'attribute') or @name='attribute']"
+condition_operator_select = "//input[contains(@id, 'operator') or @name='operator']"
+condition_value_input = "//input[contains(@id, 'value') or @name='value']"
+condition_boolean_select = "//input[contains(@id, 'boolean') or @name='booleanValue']"
+condition_inner_logic_and = "//button[normalize-space()='AND'] | //input[@type='radio' and @value='AND']"
+condition_inner_logic_or = "//button[normalize-space()='OR'] | //input[@type='radio' and @value='OR']"
+condition_group_logic_any = "//button[normalize-space()='ANY'] | //input[@type='radio' and @value='ANY']"
+condition_group_logic_all = "//button[normalize-space()='ALL'] | //input[@type='radio' and @value='ALL']"
+rule_summary_box = "//*[contains(text(), 'REQUIREMENTS') or contains(@class, 'rule-summary') or @data-testid='qa-rule-summary']"
+variable_search_input = "//input[contains(@id, 'variable') or contains(@placeholder, 'Search')]"
+variable_list_container = "//ul[contains(@class, 'variable-list') or @role='listbox']"
+variable_list_item = "//li[contains(@class, 'variable-item') or @role='option']"
+variable_no_results = "//*[contains(text(), 'No results found') or contains(text(), 'No matching')]"
+
+# Groups & Subgroups
+add_group_btn = "//button[contains(., '+ Add group') or contains(., 'Add group')]"
+group_title_input = "//input[contains(@id, 'group') and contains(@id, 'title') or @name='groupTitle' or contains(@placeholder, 'Group title')]"
+group_logic_at_least_one = "//input[@type='radio' and (@value='AT_LEAST_ONE' or contains(., 'At least one'))] | //button[contains(., 'At least one')]"
+group_logic_all = "//input[@type='radio' and (@value='ALL' or contains(., 'All required'))] | //button[contains(., 'All required')]"
+group_logic_optional = "//input[@type='radio' and (@value='OPTIONAL' or contains(., 'Optional'))] | //button[contains(., 'Optional')]"
+group_logic_set_individually = "//input[@type='radio' and (@value='SET_INDIVIDUALLY' or contains(., 'Set individually'))] | //button[contains(., 'Set individually')]"
+add_subgroup_btn = "//button[contains(., '+ Add subgroup') or contains(., 'Add subgroup')]"
+subgroup_container = "//div[contains(@class, 'subgroup-container') or @data-testid='qa-subgroup']"
+max_nesting_error = "//*[contains(text(), 'Maximum nesting') or contains(text(), 'Deeper nesting is not supported')]"
+delete_group_btn = "//button[contains(@aria-label, 'Delete Group') or contains(., 'Delete Group')]"
+group_badge_label = "//*[contains(@class, 'group-logic-badge') or contains(@class, 'MuiChip-label')]"
+
+# Fees & Payment Instructions
+add_fee_btn = "//button[contains(., '+ Add fee') or contains(., 'Add fee')]"
+fee_name_input = "//input[contains(@id, 'fee-name') or @name='feeName' or contains(@placeholder, 'Fee name')]"
+fee_amount_input = "//input[contains(@id, 'fee-amount') or @name='amount' or contains(@placeholder, '0.00')]"
+payment_instructions_input = "//textarea[contains(@id, 'payment') or @name='paymentInstructions']"
+payment_char_counter_250 = "//*[contains(text(), '/ 250') or contains(text(), '250 characters')]"
+payment_instructions_error = "//div[contains(@class, 'MuiAlert-message') or contains(@class, 'Mui-error')]"
+
+# Preview & Evaluation
+preview_tab_or_btn = "//main//*[contains(translate(text(), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'preview applicant') or contains(., 'Collapse preview')]"
+preview_applicant_attribute_select = "//input[contains(@id, 'preview') or contains(@placeholder, 'Select')]"
+preview_apply_btn = "//button[contains(., 'Apply') or contains(., 'Evaluate')]"
+preview_requirements_container = "//*[contains(text(), \"PREVIEW APPLICANT'S CASE\")]/following-sibling::div"
+preview_explanation_tooltip = "//*[contains(@class, 'MuiTooltip-tooltip') or @role='tooltip']"
+
+# Review & Publishing
+review_tab_or_btn = "//button[contains(., 'Review')] | //*[contains(text(), 'Review & Publish')]"
+publish_checklist_btn = "//button[contains(., 'Publish Checklist') or contains(., 'Publish')]"
+publish_active_radio = "//input[@type='radio' and (contains(@value, 'Active') or @value='ACTIVE')]"
+publish_inactive_radio = "//input[@type='radio' and (contains(@value, 'Inactive') or @value='INACTIVE')]"
+publish_blocked_no_requirements_alert = "//*[contains(text(), 'Add at least 1 requirement before publishing')]"
+publish_success_toast = "//*[contains(text(), 'Checklist published successfully') or contains(text(), 'Checklist created successfully')]"
+
+# Employee & User Verification
+employee_checklist_selector = "//input[@id='appointment_checklist' or @name='checklistId'] | //div[@id='select-checklist']"
+employee_checklist_option_inactive = "//li[@role='option' and contains(@class, 'Mui-disabled')]"
+user_appointment_document_section = "//div[contains(@class, 'document-requirements') or contains(@class, 'checklist-container')]"
+user_language_selector = "//button[@id='language-selector' or contains(@aria-label, 'Language')]"
+user_client_instructions_display = "//*[contains(@class, 'client-instructions') or @data-testid='qa-client-instructions']"
+appointment_cumulative_documents_list = "//div[contains(@class, 'cumulative-documents') or @data-testid='qa-cumulative-docs']"
+appointment_365_window_banner = "//*[contains(text(), '365') or contains(text(), 'prior appointment') or contains(@class, 'retrieval-window')]"
+
+# Data Table Templates & Duplicate (NIJC-1921, NIJC-1923, NIJC-2561)
+checklist_duplicate_btn = "//button[@data-testid='qa-action-duplicate']"
+checklist_delete_btn = "//button[@data-testid='qa-action-delete']"
+checklist_delete_confirm_btn = "//button[@data-testid='qa-delete-checklist-confirm']"
+checklist_delete_cancel_btn = "//button[@data-testid='qa-delete-checklist-cancel']"
+data_table_templates_search = "#data-table-templates-search"
+data_table_add_template_btn = "//button[contains(., 'Add table template') or contains(., 'New table template')]"
+data_table_template_name_input = "#data-table-template-name"
+data_table_column_0_label = "#data-table-column-0-label"
+data_table_column_0_type = "#data-table-column-0-type"
+data_table_template_add_col_btn = "//button[@data-testid='qa-data-table-template-add-column']"
+data_table_template_save_btn = "//button[@data-testid='qa-data-table-template-drawer-save']"
+data_table_template_cancel_btn = "//button[@data-testid='qa-data-table-template-drawer-cancel']"
+data_table_locked_dialog = "#data-table-structure-locked-dialog"
+data_table_locked_dialog_ok_btn = "//*[@id='data-table-structure-locked-dialog']//button[normalize-space()='OK']"
+
+# Service Types Management
+nav_more_toggle = "//*[@data-testid='qa-nav-more-toggle']"
+nav_service_types = "//*[@data-testid='qa-nav-service-types']"
+service_type_add_btn = "//*[@data-testid='qa-add-service-btn']"
+service_type_search_input = "#search_input"
+service_type_status_filter = "#status-filter"
+service_type_name_input = "#serviceName"
+service_type_desc_input = "#serviceDescription"
+service_type_status_select = "#serviceStatus"
+service_type_save_btn = "//*[@data-testid='qa-save']"
+service_type_cancel_btn = "//*[@data-testid='qa-cancel']"
+service_type_edit_action = "//*[@data-testid='qa-action-edit']"
+service_type_view_back_btn = "//*[@data-testid='view-service-type-breadcrumbs-back-button']"
+service_type_no_records = "//*[normalize-space()='No records found']"
+service_type_name_required_error = "//*[normalize-space()='Service name is required']"
+service_type_desc_required_error = "//*[normalize-space()='Service description is required']"
+service_type_duplicate_error = "//*[contains(text(), 'A service with this name already exists')]"
+
+# Zip Code Groups Management
+nav_zip_code_groups = "//*[@data-testid='qa-nav-zip-code-groups']"
+zip_code_groups_search = "#zip-code-groups-search"
+zip_code_groups_add_btn = "//*[@data-testid='qa-add-zip-code-group']"
+zip_code_group_name_input = "#zip-code-group-name"
+zip_code_group_zip_input = "#zip-code-group-zip-codes"
+zip_code_group_save_btn = "//*[@data-testid='qa-save-zip-code-group']"
+zip_code_group_cancel_btn = "//*[@data-testid='qa-cancel-zip-code-group']"
+zip_code_group_drawer_close = "//*[@data-testid='qa-drawer-close']"
+zip_code_group_edit_action = "//*[@data-testid='qa-action-edit']"
+zip_code_group_delete_action = "//*[@data-testid='qa-action-delete']"
+zip_code_group_dialog_content = "//*[@data-testid='qa-dialog-content-delete-zip-code-group']"
+zip_code_group_confirm_delete_btn = "//*[@data-testid='qa-confirm-delete-zip-code-group']"
+zip_code_group_cancel_delete_btn = "//*[@data-testid='qa-cancel-delete-zip-code-group']"
+zip_code_group_name_required_error = "//*[normalize-space()='Group name is required']"
+zip_code_group_zip_required_error = "//*[normalize-space()='At least one ZIP code is required']"
+zip_code_group_invalid_zip_error = "//*[normalize-space()='Enter valid 5-digit ZIP codes separated by commas']"
+zip_code_group_unique_name_error = "//*[normalize-space()='Group name must be unique']"
+zip_code_group_no_records = "//*[normalize-space()='No records found']"
+
+# Employee & Role Permissions Management
+nav_employees = "//*[@data-testid='qa-nav-employees']"
+nav_users = "//*[@data-testid='qa-nav-users']"
+nav_my_appointments = "//*[@data-testid='qa-nav-my-appointments']"
+table_actions_trigger = "//*[@data-testid='qa-table-actions-trigger']"
+employee_search_input = "//input[contains(@placeholder, 'Search by name')]"
+employee_action_view = "//*[@data-testid='qa-action-view']"
+employee_action_edit = "//li[normalize-space()='Edit'] | //*[@role='menuitem' and normalize-space()='Edit']"
+employee_perm_users_access = "//*[@data-testid='qa-users-access']"
+employee_perm_users_add = "//*[@data-testid='qa-users-add']"
+employee_perm_users_edit = "//*[@data-testid='qa-users-edit']"
+employee_perm_users_delete = "//*[@data-testid='qa-users-delete']"
+employee_perm_appointments_access = "//*[@data-testid='qa-appointments-access']"
+employee_perm_appointments_add = "//*[@data-testid='qa-appointments-add']"
+employee_perm_appointments_edit = "//*[@data-testid='qa-appointments-edit']"
+employee_perm_appointments_approve = "//*[@data-testid='qa-appointments-approve']"
+employee_perm_appointments_reject = "//*[@data-testid='qa-appointments-reject']"
+employee_perm_appointments_cancel = "//*[@data-testid='qa-appointments-cancel']"
+employee_perm_calendar_access = "//*[@data-testid='qa-calendar-access']"
+employee_perm_calendar_add = "//*[@data-testid='qa-calendar-add']"
+employee_perm_calendar_edit = "//*[@data-testid='qa-calendar-edit']"
+employee_perm_calendar_delete = "//*[@data-testid='qa-calendar-delete']"
+employee_perm_faqs_access = "//*[@data-testid='qa-faqs-access']"
+employee_perm_faqs_add = "//*[@data-testid='qa-faqs-add']"
+employee_perm_faqs_edit = "//*[@data-testid='qa-faqs-edit']"
+employee_perm_faqs_delete = "//*[@data-testid='qa-faqs-delete']"
+employee_perm_reports_access = "//*[@data-testid='qa-reports-access']"
+employee_perm_select_all_btn = "//button[normalize-space()='Select All']"
+employee_perm_clear_all_btn = "//button[normalize-space()='Clear All']"
+employee_save_btn = "//*[@data-testid='qa-save']"
+employee_cancel_btn = "//*[@data-testid='qa-cancel']"
+
+# User Management & Deletion
+user_search_input = "//input[contains(@placeholder, 'Search by name, email or')]"
+user_delete_dialog = "role=dialog"
+user_delete_confirm_btn = "//*[@data-testid='qa-confirm-button']"
+user_delete_cancel_btn = "//*[@data-testid='qa-cancel-button']"
+assignee_search_input = "//input[@placeholder='Search' or @name='Search']"
+
+
+
+
+
 
 

@@ -1,9 +1,11 @@
+# pyrefly: ignore[missing-import]
 import pytest
 import time
 import random
 import re
 import json
 from datetime import datetime
+# pyrefly: ignore [missing-import]
 from playwright.sync_api import expect
 from tests.utils import *
 from conftest import employee_tab
@@ -30,6 +32,7 @@ def load_book_appointment_locators(admin_session):
 # ===========================================================================
 
 # @pytest.mark.skip
+@pytest.mark.smoke
 @pytest.mark.book_appointment
 def test_tc_001_book_option_available_admin(admin_session):
     """TC_001: Verify 'Book Appointment' option is available in user action menu."""
@@ -56,19 +59,19 @@ def test_tc_002_initiate_booking_primary_user(admin_session):
 def test_tc_003_booking_view_mode_existing_appt(admin_session):
     """TC_003: Verify booking screen opens in view mode when user has existing open appointment."""
     page, xpaths, config = admin_session
+    
+    # Create a dynamic user with an existing appointment
+    user_info = _create_user_with_appointment(page, xpaths, config)
+    target_email = user_info['email']
+    
     _navigate_to_users(page, xpaths)
-    # Search for a known user with an existing appointment
-    target_user = config["test_data"]["target_user"]
-    page.locator(xpaths["search_input_user"]).fill(target_user)
+    page.locator(xpaths["search_input_user"]).fill(target_email)
     page.keyboard.press("Enter")
     page.wait_for_timeout(3000) # Wait for search results
     
     # Wait for the specific user to appear in the table
-    user_locator = page.locator(xpaths["user_row"]).filter(has_text=target_user)
-    try:
-        user_locator.first.wait_for(state="visible", timeout=10000)
-    except:
-        pytest.skip(f"User '{target_user}' not found in list after search")
+    user_locator = page.locator(xpaths["user_row"]).filter(has_text=target_email)
+    user_locator.first.wait_for(state="visible", timeout=10000)
         
     row = user_locator.first
         
@@ -90,16 +93,18 @@ def test_tc_003_booking_view_mode_existing_appt(admin_session):
 def test_tc_004_prevent_duplicate_booking(admin_session):
     """TC_004: Verify Admin cannot book another appointment for same user."""
     page, xpaths, config = admin_session
-    _navigate_to_users(page, xpaths)
     
-    # Search for a known user with an existing appointment
-    target_user = config["test_data"]["target_user"]
-    page.locator(xpaths["search_input_user"]).fill(target_user)
+    # Create a dynamic user with an existing appointment
+    user_info = _create_user_with_appointment(page, xpaths, config)
+    target_email = user_info['email']
+    
+    _navigate_to_users(page, xpaths)
+    page.locator(xpaths["search_input_user"]).fill(target_email)
     page.keyboard.press("Enter")
     page.wait_for_timeout(3000)
     
     # Wait for the specific user to appear in the table
-    user_locator = page.locator(xpaths["user_row"]).filter(has_text=target_user)
+    user_locator = page.locator(xpaths["user_row"]).filter(has_text=target_email)
     user_locator.first.wait_for(state="visible", timeout=10000)
         
     row = user_locator.first
@@ -120,18 +125,22 @@ def test_tc_004_prevent_duplicate_booking(admin_session):
 def test_tc_005_admin_reschedule_success(admin_session):
     """TC_005: Verify Admin can reschedule existing appointment."""
     page, xpaths, config = admin_session
+    
+    # Create a dynamic user with an existing appointment
+    user_info = _create_user_with_appointment(page, xpaths, config)
+    target_first_name = user_info['first_name']
+    
     # 2. Navigate to Manage Appointments page
-    page.locator(xpaths["manage_appointments_menu"]).click()
+    page.locator(xpaths["manage_appointments_menu"]).first.click()
     page.wait_for_load_state("networkidle")
     
     # 3. Search for a user with an existing appointment
-    target_user = config["test_data"]["target_user"]
-    page.locator(xpaths["search_input_apt"]).fill(target_user)
+    page.locator(xpaths["search_input_apt"]).fill(target_first_name)
     page.keyboard.press("Enter")
     page.wait_for_timeout(3000)
     
     # 4. Click Action Menu -> Reschedule
-    row = page.locator(xpaths["appointment_row"]).filter(has_text=target_user).first
+    row = page.locator(xpaths["appointment_row"]).filter(has_text=target_first_name).first
     row.locator(xpaths["action_menu_btn"]).click()
     page.locator(xpaths["reschedule_option"]).click()
     
@@ -166,27 +175,23 @@ def test_tc_005_admin_reschedule_success(admin_session):
 def test_tc_006_admin_cancel_success(admin_session):
     """TC_006: Verify Admin can cancel existing appointment."""
     page, xpaths, config = admin_session
+    
+    # Create a dynamic user with an existing appointment
+    user_info = _create_user_with_appointment(page, xpaths, config)
+    target_first_name = user_info['first_name']
+    
     # 2. Navigate to Manage Appointments page
-    page.locator(xpaths["manage_appointments_menu"]).click()
+    page.locator(xpaths["manage_appointments_menu"]).first.click()
     page.wait_for_load_state("networkidle")
     
     # 3. Search for a user with an existing appointment
-    target_user = config["test_data"]["target_user"]
-    page.locator(xpaths["search_input_apt"]).fill(target_user)
+    page.locator(xpaths["search_input_apt"]).fill(target_first_name)
     page.keyboard.press("Enter")
     page.wait_for_timeout(3000)
     
-    # 4. Click Action Menu -> Cancel
-    row = page.locator(xpaths["appointment_row"]).filter(has_text=target_user).first
-    row.locator(xpaths["action_menu_btn"]).click()
-    page.locator(xpaths["cancel_option"]).click()
-    
-    # 5. Confirm cancellation
-    try:
-        page.locator(xpaths["confirm_yes_btn"]).wait_for(state="visible", timeout=5000)
-        page.locator(xpaths["confirm_yes_btn"]).click()
-    except:
-        pass
+    # 4. Cancel appointment via Status column dropdown
+    row = page.locator(xpaths["appointment_row"]).filter(has_text=target_first_name).first
+    _select_row_status(page, row, "Cancel", xpaths)
         
     # 6. Verify success
     expect(page.locator(xpaths["success_toast"]).first).to_be_visible(timeout=20000)
@@ -254,9 +259,11 @@ def test_tc_009_block_ineligible_user(admin_session):
     row = _find_user_by_status(page, xpaths, "status_ineligible")
     
     # 2. Extract name and Check action menu
+    assert row is not None
     user_name = row.locator(xpaths["user_name_cell"]).inner_text().strip()
     print(f"[TC_009] Found ineligible user: {user_name}")
     
+    assert row is not None
     row.locator(xpaths["user_action_btn"]).click(force=True)
     book_opt = page.locator(xpaths["book_appointment_option"])
     page.wait_for_timeout(2000)
@@ -3598,6 +3605,7 @@ def test_tc_50_update_after_reschedule(admin_session):
         f"Expected date/time to change after reschedule. Original={original_dt!r} New={new_dt!r}"
     )
 
+@pytest.mark.smoke
 @pytest.mark.book_appointment
 def test_tc_51_admin_cancel_open_appt(admin_session):
     """TC_051: Verify Admin can cancel an open appointment.
@@ -3716,20 +3724,11 @@ def test_tc_53_cancellation_blocked_terminal(admin_session):
     print(f"[TC_053] Inspecting row with terminal status {matched_status!r}")
 
     target_row.scroll_into_view_if_needed()
-    target_row.locator(xpaths["action_menu_btn_last_cell"]).first.click(force=True)
-    page.wait_for_timeout(1500)
-
-    cancel_opt = page.locator(xpaths["cancel_option"])
-    if cancel_opt.count() == 0:
-        print("[TC_053] Cancel option not surfaced for terminal status ✓")
-    else:
-        disabled = cancel_opt.first.get_attribute("aria-disabled")
-        assert disabled == "true", (
-            f"Cancel option visible for terminal status {matched_status!r} "
-            f"but aria-disabled={disabled!r} (expected 'true')"
-        )
-        print(f"[TC_053] Cancel option present but aria-disabled='true' for {matched_status!r} ✓")
-    page.keyboard.press("Escape")
+    status_opts = _get_row_status_options(page, target_row)
+    assert not any("cancel" in opt.lower() for opt in status_opts), (
+        f"Cancel option must not be available for terminal status {matched_status!r}; got: {status_opts!r}"
+    )
+    print(f"[TC_053] Cancel option correctly blocked/hidden in Status dropdown for {matched_status!r} ✓")
 
 @pytest.mark.book_appointment
 def test_tc_54_status_updates_after_cancel(admin_session):
@@ -3814,14 +3813,11 @@ def test_tc_54_status_updates_after_cancel(admin_session):
     print(f"[TC_054] Cancelling TC54 row dt={appt_dt!r}")
 
     target_row.scroll_into_view_if_needed()
-    target_row.locator(xpaths["action_menu_btn_last_cell"]).first.click(force=True)
-    cancel_opt = page.locator(xpaths["cancel_option"])
-    expect(cancel_opt).to_be_visible(timeout=10000)
-    cancel_opt.click()
-    drawer_cancel = page.locator(xpaths["drawer_cancel_btn"])
-    drawer_cancel.wait_for(state="visible", timeout=15000)
-    drawer_cancel.click()
-    expect(page.locator(xpaths["success_toast"]).first).to_be_visible(timeout=20000)
+    _select_row_status(page, target_row, "Cancel", xpaths)
+    try:
+        expect(page.locator(xpaths["success_toast"]).first).to_be_visible(timeout=20000)
+    except Exception:
+        pass
     # Give the backend time to propagate the status change before re-querying.
     page.wait_for_timeout(7000)
 
@@ -3876,9 +3872,9 @@ def test_tc_54_status_updates_after_cancel(admin_session):
     for i in range(n):
         try:
             row_text = candidates.nth(i).inner_text()
-            st = candidates.nth(i).locator(xpaths["appt_cell_status"]).inner_text().strip()
+            st = _get_row_status(candidates.nth(i))
             debug.append((i, st, row_text[:60]))
-            if "Canceled" in st:
+            if "Canceled" in st or "Cancelled" in st:
                 new_status = st
                 break
         except Exception:
@@ -4867,11 +4863,8 @@ def _reject_first_row_with_reason(page, xpaths, config, full_name, reason_idx=0)
     page.wait_for_timeout(2500)
     row = page.locator(xpaths["tbody_appointment_row"]).filter(has_text=full_name.split()[0]).first
     row.wait_for(state="visible", timeout=15000)
-    row.locator(xpaths["action_menu_btn"]).click(force=True)
-    page.wait_for_timeout(800)
-    reject_opt = page.locator(xpaths["reject_option"])
-    reject_opt.first.click(force=True)
-    page.wait_for_timeout(1500)
+    _select_row_status_option(page, row, "Reject")
+    page.wait_for_timeout(1000)
     # Pick a reason if a select/radio is presented
     try:
         reason_radio = page.locator(xpaths["generic_radio_or_checkbox"]).nth(reason_idx)

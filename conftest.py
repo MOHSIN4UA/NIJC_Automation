@@ -1,7 +1,9 @@
+# pyrefly: ignore[missing-import]
 import pytest
 import toml
 import os, shutil
 from datetime import datetime
+# pyrefly: ignore [missing-import]
 from playwright.sync_api import sync_playwright
 
 # ---------------------------------------------------------------------------
@@ -24,7 +26,10 @@ def admin_session(playwright, config, xpaths):
     """
     admin_config = config["admin"]
     playwright_config = config["playwright"]
-    admin_xpaths = xpaths["admin_portal"]
+    admin_xpaths = dict(xpaths.get("admin_portal", {}))
+    for section_name, section_dict in xpaths.items():
+        if isinstance(section_dict, dict) and section_name != "admin_portal":
+            admin_xpaths.update(section_dict)
     credentials = config["credentials"]
     target_url = admin_config["url"]
     user_data_dir = "user_data"
@@ -32,24 +37,68 @@ def admin_session(playwright, config, xpaths):
     # Pre-launch cleanup: Terminate any stale Chromium processes and remove SingletonLock
     try:
         if os.path.exists(user_data_dir):
-            import subprocess
-            # Brute force kill any stale chromium processes using this data dir
-            subprocess.run(["pkill", "-f", "chromium"], capture_output=True)
-            page_lock = os.path.join(user_data_dir, "SingletonLock")
-            if os.path.exists(page_lock):
-                os.remove(page_lock)
-                print(f"[Fixture] Cleared stale SingletonLock: {page_lock}")
+            import subprocess, platform
+            if platform.system() == "Windows":
+                subprocess.run(["taskkill", "/F", "/IM", "chrome.exe"], capture_output=True)
+                for lock_name in ["SingletonLock", "SingletonCookie", "SingletonSocket", "lockfile"]:
+                    p = os.path.join(user_data_dir, lock_name)
+                    if os.path.exists(p):
+                        try:
+                            os.remove(p)
+                            print(f"[Fixture] Cleared stale lock: {p}")
+                        except Exception:
+                            pass
+            else:
+                subprocess.run(["pkill", "-f", "chromium"], capture_output=True)
+                page_lock = os.path.join(user_data_dir, "SingletonLock")
+                if os.path.exists(page_lock):
+                    os.remove(page_lock)
+                    print(f"[Fixture] Cleared stale SingletonLock: {page_lock}")
     except Exception as e:
         print(f"[Fixture] Cleanup warning: {e}")
 
-    # Launch a persistent browser context
-    context = playwright.chromium.launch_persistent_context(
-        user_data_dir=user_data_dir,
-        channel="chrome",
-        headless=playwright_config.get("headless", False),
-        viewport=playwright_config.get("viewport", {"width": 1280, "height": 720})
-    )
+    # Launch a persistent browser context with forced foreground and maximization
+    browser_args = [
+        "--start-maximized",
+        "--window-position=0,0",
+        "--disable-blink-features=AutomationControlled",
+        "--no-sandbox"
+    ]
+    is_headless = playwright_config.get("headless", False)
+
+    try:
+        context = playwright.chromium.launch_persistent_context(
+            user_data_dir=user_data_dir,
+            channel="chrome",
+            headless=is_headless,
+            args=browser_args,
+            no_viewport=True if not is_headless else False,
+            slow_mo=200 if not is_headless else 0,
+        )
+    except Exception as e:
+        print(f"[Fixture] First launch attempt failed ({e}). Cleaning locks and retrying...")
+        import time as _t
+        _t.sleep(2)
+        for lock_name in ["SingletonLock", "SingletonCookie", "SingletonSocket", "lockfile"]:
+            p = os.path.join(user_data_dir, lock_name)
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+        context = playwright.chromium.launch_persistent_context(
+            user_data_dir=user_data_dir,
+            channel="chrome",
+            headless=is_headless,
+            args=browser_args,
+            no_viewport=True if not is_headless else False,
+            slow_mo=200 if not is_headless else 0,
+        )
     page = context.pages[0] if context.pages else context.new_page()
+    try:
+        page.bring_to_front()
+    except Exception:
+        pass
     page.set_default_navigation_timeout(60000)
     page.set_default_timeout(60000)
 
@@ -516,6 +565,15 @@ def _perform_login(page, target_url, admin_xpaths, credentials):
     page.wait_for_selector(admin_xpaths["dashboard_welcome_text"], timeout=30000)
     print("[Login] Login successful! Landed on dashboard.")
 
+    # Dismiss cookie notice banner if present
+    try:
+        cookie_close = page.locator("[data-testid='qa-cookie-notice-close']")
+        if cookie_close.is_visible(timeout=3000):
+            cookie_close.click()
+            print("[Login] Dismissed cookie notice banner.")
+    except Exception:
+        pass
+
 
 # ---------------------------------------------------------------------------
 # Standalone runner — python conftest.py
@@ -583,6 +641,7 @@ def pytest_runtest_makereport(item, call):
                     
                     page.screenshot(path=screenshot_path)
                     if os.path.exists(screenshot_path):
+                        # pyrefly: ignore [missing-import]
                         from pytest_html import extras
                         # Use relative path for HTML embedding
                         extra.append(extras.image(screenshot_path))

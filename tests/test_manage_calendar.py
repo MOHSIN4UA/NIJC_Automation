@@ -1,6 +1,9 @@
+from tests.utils import _navigate_to_portal_calendar
+# pyrefly: ignore[missing-import]
 import pytest
 import re, time
 from datetime import datetime, timedelta
+# pyrefly: ignore [missing-import]
 from playwright.sync_api import expect
 from tests.utils import *
 
@@ -26,6 +29,7 @@ def load_mc_locators(admin_session):
         print(f"Warning: Failed to load manage_calendar configuration: {e}")
 
 
+@pytest.mark.smoke
 @pytest.mark.regression
 def test_tc_cal_001_verify_dashboard_is_visible_after_login(admin_session):
     """TC-CAL-001 (orig admin TC_001): Verify Dashboard page shows expected elements after login."""
@@ -35,6 +39,7 @@ def test_tc_cal_001_verify_dashboard_is_visible_after_login(admin_session):
     page.screenshot(path=f"screenshots/TC_001_Dashboard_{TIMESTAMP}.jpg")
 
 
+@pytest.mark.smoke
 @pytest.mark.regression
 def test_tc_cal_002_navigate_to_manage_calendars_page(admin_session):
     """TC-CAL-002 (orig admin TC_002): Navigate to Manage Calendars and verify the page header."""
@@ -110,6 +115,7 @@ def test_tc_cal_006_open_edit_calendar_form(admin_session):
             break
         print(f"[TC_006] Menu closed before Edit appeared (attempt {attempt+1}), retrying...")
 
+    # pyrefly: ignore[missing-attribute]
     edit_opt.click(force=True)
     try:
         page.wait_for_url("**/scheduling/manage-calendars/edit*", timeout=15000)
@@ -4999,7 +5005,7 @@ def test_tc_cal_107_full_booking_flow(admin_session, user_dashboard_session):
         if found:
             break
         print(f"[TC-107] User: Calendar '{cal_name}' not found on attempt {attempt + 1}. Refreshing and re-navigating...")
-        user_page.goto("https://uat-user.azurehosted.app/home")
+        user_page.goto("https://qa-dashboard.trirect.com/home")
         user_page.wait_for_load_state("networkidle")
         user_page.wait_for_timeout(3000)
         # Re-navigate through the appointment flow

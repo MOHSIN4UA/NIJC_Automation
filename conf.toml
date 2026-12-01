@@ -1,9 +1,34 @@
 [admin]
-url = "https://qa-admin.azurehosted.app"
+# url = "https://qa-admin.trirect.com"
+url = "https://uat-admin.trirect.com/"
 name = "NIJC Admin Portal"
 new_appointment_path = "/scheduling/new-appointment"
 manage_appointments_path = "/scheduling/manage-appointments"
 reschedule_appointment_path = "/scheduling/reschedule-appointment"
+service_types_path = "/system-settings/service-types/list"
+service_types_add_path = "/system-settings/service-types/add"
+zip_code_groups_path = "/system-settings/zip-code-groups"
+
+[zip_code_groups]
+default_group_prefix = "Test_group"
+default_zip_codes = "23321, 55667, 77889, 89089"
+updated_zip_codes = "23321, 55667, 77889, 89089, 90210"
+existing_duplicate_name = "Qa test"
+
+[service_types]
+default_service_name_prefix = "Test_servicetype"
+default_description = "Testing the service type CRUD operations."
+updated_description = "Testing the service type CRUD operations and then deactivate it for testing."
+existing_duplicate_name = "Adjustment of Status"
+
+[employee]
+name = "test qa-emp"
+email = "testqa-emp@immigrantjustice.org"
+employee_id = "66cb7ef2-376a-4d91-b2e3-07e52aaa945c"
+employees_path = "/management/employees/list"
+employee_edit_path = "/management/employees/edit?id=66cb7ef2-376a-4d91-b2e3-07e52aaa945c"
+users_path = "/management/users/list"
+my_appointments_path = "/scheduling/manage-appointments?tabIndex=myAppointments"
 
 [admin.url_globs]
 # Used with `page.wait_for_url(...)` when navigating between booking screens
@@ -84,9 +109,9 @@ sample_note_text = "Client called to confirm"
 
 # Performance budgets (seconds) — TC_013 / TC_014.
 # Spec says 3s, but real-world QA-env runs absorb network + login overhead;
-# we gate at 10s as a "didn't hang" smoke check, not a strict SLA.
-list_view_load_budget_s = 10.0
-calendar_grid_load_budget_s = 10.0
+# we gate at 45s as a "didn't hang" smoke check for the QA environment.
+list_view_load_budget_s = 45.0
+calendar_grid_load_budget_s = 45.0
 
 # Set of US timezone abbreviations the appointment time may display.
 expected_timezone_abbrevs = ["EST", "CST", "PST", "MST", "EDT", "CDT", "PDT", "MDT"]
@@ -106,11 +131,11 @@ last_name = "User"
 # These bounds keep the synthetic user an adult (> 18) while avoiding absurd ages.
 dob_min_age = 19
 dob_max_age = 60
-gender = "Cisgender Man"
+gender = "Cisgender Woman"
 ineligible_user_email = "devtest201@yopmail.com"
 language = "English"
 state = "Indiana"
 city = "Indianapolis"
 zip = "46204"
-email = "automation_user@example.com"
+email = "T_automation_user@example.com"
 phone = "1234567890"

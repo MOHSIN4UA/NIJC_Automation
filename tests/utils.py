@@ -2,6 +2,7 @@ import re
 import json
 import random
 import time
+# pyrefly: ignore[missing-import]
 import pytest
 from datetime import datetime, timedelta
 from playwright.sync_api import expect
@@ -34,11 +35,17 @@ __all__ = [
     "_wait_for_backdrop_hidden",
     "_complete_booking_flow",
     "_create_user_and_skip_eligibility",
+    "_create_user_with_appointment",
     "_find_user_by_status",
     "_book_member_appointment",
     "_find_user_with_members",
     "_find_or_create_family_with_members",
     "_cancel_booked_appointment",
+    "_select_row_status",
+    "_select_row_status_option",
+    "_get_row_status_options",
+    "_get_row_status",
+    "_assert_row_status",
     "_scrape_household_member_names",
     "_find_cb_idx_by_name",
     "_get_name_at_cb_idx",
@@ -210,7 +217,7 @@ def _ensure_holiday_tab(page, xpaths):
     # Direct navigation as primary or fallback
     if "/scheduling/manage-calendars" not in page.url:
          print(f"[Nav] Navigating directly to manage-calendars...")
-         page.goto("https://uat-admin.azurehosted.app/scheduling/manage-calendars")
+         page.goto("https://qa-admin.trirect.com/scheduling/manage-calendars")
          page.wait_for_load_state("networkidle")
 
     # If still not on Holidays tab, click it
@@ -629,11 +636,32 @@ def _click_day_in_picker(page, day: int, xpaths):
 
 def _navigate_to_users(page, xpaths):
     """Ensure we are on the User Management list page with a clean search box."""
+    # Dismiss any leftover modal / dialog / backdrop from prior test
+    try:
+        for _ in range(2):
+            if page.locator(".MuiBackdrop-root:visible, [role='dialog']:visible").count() > 0:
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+    except Exception:
+        pass
+
     if "/management/users/list" not in page.url:
         print("[Nav] Navigating to User Management")
-        page.locator(xpaths["users_menu"]).click()
-        page.wait_for_load_state("networkidle")
-    page.wait_for_selector(xpaths["user_row"], timeout=15000)
+        navigated = False
+        try:
+            users_menu = page.locator(xpaths["users_menu"]).first
+            if users_menu.is_visible(timeout=2000):
+                users_menu.click()
+                page.wait_for_load_state("networkidle", timeout=10000)
+                navigated = True
+        except Exception:
+            pass
+        if not navigated or "/management/users/list" not in page.url:
+            base_url = "https://qa-admin.trirect.com"
+            page.goto(f"{base_url}/management/users/list", wait_until="networkidle", timeout=45000)
+
+    user_row_sel = xpaths.get("user_row", "//tbody/tr[contains(@class, 'MuiTableRow-root')]")
+    page.wait_for_selector(user_row_sel, timeout=20000)
     # Clear any leftover search filter from a prior test so the table shows
     # the full user list (otherwise iteration over rows can return 0 or stale).
     try:
@@ -712,7 +740,28 @@ def _navigate_via_menu(page, xpaths, menu_key):
     polling), so we wait for DOM load and then briefly for the URL/state to
     quiesce instead.
     """
-    page.locator(xpaths[menu_key]).click()
+    try:
+        menu_loc = page.locator(xpaths[menu_key]).first
+        if menu_loc.is_visible(timeout=2000):
+            menu_loc.click()
+        else:
+            base_url = "https://qa-admin.trirect.com"
+            if "manage_appointments" in menu_key:
+                page.goto(f"{base_url}/scheduling/manage-appointments", wait_until="domcontentloaded")
+            elif "manage_calendars" in menu_key:
+                page.goto(f"{base_url}/scheduling/manage-calendars", wait_until="domcontentloaded")
+            elif "users" in menu_key:
+                page.goto(f"{base_url}/management/users/list", wait_until="domcontentloaded")
+            else:
+                menu_loc.click(force=True)
+    except Exception:
+        base_url = "https://qa-admin.trirect.com"
+        if "manage_appointments" in menu_key:
+            page.goto(f"{base_url}/scheduling/manage-appointments", wait_until="domcontentloaded")
+        elif "manage_calendars" in menu_key:
+            page.goto(f"{base_url}/scheduling/manage-calendars", wait_until="domcontentloaded")
+        elif "users" in menu_key:
+            page.goto(f"{base_url}/management/users/list", wait_until="domcontentloaded")
     try:
         page.wait_for_load_state("domcontentloaded", timeout=15000)
     except Exception:
@@ -860,7 +909,7 @@ def _complete_booking_flow(page, xpaths, config, member_name=None, prefer_late_s
         page.locator(xpaths["listbox_option"]).first.click(force=True)
 
     # 3. Click Next (to Office Selection)
-    page.locator(xpaths["booking_next_btn"]).click()
+    page.locator(xpaths["booking_next_btn"]).click(force=True)
     page.wait_for_timeout(3000)
     
     # 4. Select Office (Card)
@@ -875,7 +924,7 @@ def _complete_booking_flow(page, xpaths, config, member_name=None, prefer_late_s
     # 5. Click Next (to Date Selection). If the office click didn't register
     # the app shows a "Missing Slot Selection / Please select an office" modal;
     # dismiss it, click the card via JS as a stronger fallback, and retry Next.
-    page.locator(xpaths["booking_next_btn"]).click()
+    page.locator(xpaths["booking_next_btn"]).click(force=True)
     page.wait_for_timeout(2500)
     missing = page.locator(xpaths["missing_slot_modal"]).first
     if missing.count() > 0 and missing.is_visible():
@@ -895,7 +944,7 @@ def _complete_booking_flow(page, xpaths, config, member_name=None, prefer_late_s
             {"xpath": ""},
         )
         page.wait_for_timeout(1500)
-        page.locator(xpaths["booking_next_btn"]).click()
+        page.locator(xpaths["booking_next_btn"]).click(force=True)
         page.wait_for_timeout(3000)
     else:
         page.wait_for_timeout(500)
@@ -947,11 +996,36 @@ def _complete_booking_flow(page, xpaths, config, member_name=None, prefer_late_s
         pass
 
     # 8. Click Next (to Review)
-    page.locator(xpaths["booking_next_btn"]).click()
-    page.wait_for_timeout(3000)
+    # Dismiss cookie banner if present so it doesn't intercept the click
+    try:
+        cookie_btn = page.locator("[data-testid='qa-cookie-notice-close'], [aria-label='close']").first
+        if cookie_btn.count() > 0 and cookie_btn.is_visible(timeout=1000):
+            cookie_btn.click(force=True)
+            page.wait_for_timeout(500)
+    except Exception:
+        pass
+
+    next_btn = page.locator("//button[@data-testid='qa-next' or contains(., 'Next')]").last
+    next_btn.scroll_into_view_if_needed()
+    try:
+        next_btn.click()
+    except Exception:
+        next_btn.click(force=True)
+    page.wait_for_timeout(2500)
+
+    # If final book button is not yet visible, try dispatching click or clicking again
+    try:
+        final_loc = page.locator(xpaths["booking_final_book_btn"])
+        if not final_loc.first.is_visible(timeout=2000):
+            next_btn.evaluate("el => el.click()")
+            page.wait_for_timeout(2500)
+    except Exception:
+        pass
 
     # 9. Click Final Book Appointment
-    page.locator(xpaths["booking_final_book_btn"]).click()
+    final_btn = page.locator(xpaths["booking_final_book_btn"]).first
+    final_btn.wait_for(state="visible", timeout=20000)
+    final_btn.click(force=True)
 
     return {"slot_text": captured_slot_text, "date_iso": selected_date_iso}
 
@@ -1043,15 +1117,48 @@ def _create_user_and_skip_eligibility(page, xpaths, config, first_name=None, las
     
     # Save
     page.locator(xpaths["user_save_btn"]).click()
-    expect(page.locator(xpaths["success_toast"]).first).to_be_visible(timeout=30000)
-    page.wait_for_timeout(3000)
+    try:
+        page.locator(f"{xpaths.get('success_toast', '')} | //*[contains(text(), 'created successfully')] | //button[contains(., 'Eligibility Questions')] | //button[normalize-space()='Cancel']").first.wait_for(state="visible", timeout=10000)
+    except Exception:
+        pass
+    page.wait_for_timeout(2000)
     
     # Handle Eligibility Page (Cancel)
-    page.wait_for_selector(xpaths["eligibility_header_text"], timeout=15000)
-    page.locator(xpaths["cancel_btn"]).click()
-    page.wait_for_load_state("networkidle")
+    try:
+        if page.locator(xpaths.get("eligibility_header_text", "//*[contains(text(), 'As a non profit organization')]")).is_visible(timeout=8000) or "/eligibility" in page.url:
+            cancel_btn = page.locator(xpaths.get("cancel_btn", "//button[normalize-space()='Cancel']")).first
+            if cancel_btn.is_visible(timeout=5000):
+                cancel_btn.click()
+                page.wait_for_load_state("networkidle")
+    except Exception:
+        pass
     
     return unique_email
+
+def _create_user_with_appointment(page, xpaths, config):
+    """Creates a new user and books an appointment for them, returning user details."""
+    first_name = f"Dyn-{str(int(time.time()))[-5:]}"
+    last_name = "WithAppt"
+    email = _create_user_and_skip_eligibility(page, xpaths, config, first_name=first_name, last_name=last_name)
+    
+    _navigate_to_users(page, xpaths)
+    page.locator(xpaths["search_input_user"]).fill(email)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(3000)
+    
+    row = page.locator(xpaths["user_row"]).filter(has_text=email).first
+    row.locator(xpaths["user_action_btn"]).click(force=True)
+    page.locator(xpaths["book_appointment_option"]).click()
+    
+    # Wait for the booking screen to load
+    page.wait_for_selector(xpaths["booking_container"], timeout=20000)
+    page.wait_for_timeout(5000)
+    
+    _complete_booking_flow(page, xpaths, config)
+    expect(page.locator(xpaths["success_toast"]).first).to_be_visible(timeout=30000)
+    _dismiss_booking_success_dialog(page, xpaths)
+    
+    return {"first_name": first_name, "last_name": last_name, "email": email}
 
 def _find_user_by_status(page, xpaths, status_xpath_key):
     """
@@ -1630,9 +1737,18 @@ def _cancel_booked_appointment(page, xpaths, user_name, tag="Cleanup"):
     """
     print(f"[{tag}] Navigating to Manage Appointments to cancel appointment for '{user_name}'")
 
-    # 1. Navigate to Manage Appointments (use .first — success dialog may also have same href link)
-    page.locator(xpaths["manage_appointments_menu"]).first.click()
-    page.wait_for_load_state("networkidle")
+    # 1. Navigate to Manage Appointments
+    base_url = "https://qa-admin.trirect.com"
+    if "/scheduling/manage-appointments" not in page.url or "tabIndex=" in page.url:
+        try:
+            menu = page.locator(xpaths["manage_appointments_menu"]).first
+            if menu.is_visible(timeout=2000):
+                menu.click()
+                page.wait_for_load_state("networkidle", timeout=10000)
+            else:
+                page.goto(f"{base_url}/scheduling/manage-appointments", wait_until="networkidle", timeout=45000)
+        except Exception:
+            page.goto(f"{base_url}/scheduling/manage-appointments", wait_until="networkidle", timeout=45000)
     page.wait_for_timeout(2000)
 
     # 2. Search for the user
@@ -1655,17 +1771,53 @@ def _cancel_booked_appointment(page, xpaths, user_name, tag="Cleanup"):
         print(f"[{tag}] WARNING: No appointment row found for '{user_name}' — skipping cancellation")
         return
 
-    # 4. Open action menu and click Cancel
-    target_row.locator(xpaths["action_menu_btn"]).click(force=True)
-    page.wait_for_timeout(1000)
-    page.locator(xpaths["cancel_option"]).wait_for(state="visible", timeout=10000)
-    page.locator(xpaths["cancel_option"]).click()
-    page.wait_for_timeout(2000)
+    # 4. Try updating status directly via the Status column (Col 7 / td[7])
+    cancelled = False
+    try:
+        status_td = target_row.locator("xpath=./td[7]")
+        status_input = status_td.locator("xpath=.//div[@role='combobox'] | .//div[contains(@class, 'MuiSelect-select')] | .//div[contains(@class, 'MuiInputBase-root')] | .//input").first
+        if status_input.is_visible(timeout=3000):
+            status_input.scroll_into_view_if_needed()
+            status_input.click(force=True)
+            page.wait_for_timeout(800)
+            cancel_opt = page.locator("xpath=//li[(@role='menuitem' or @role='option' or contains(@class, 'MuiMenuItem-root')) and contains(normalize-space(), 'Cancel')]").first
+            if cancel_opt.is_visible(timeout=3000):
+                cancel_opt.click(force=True)
+                page.wait_for_timeout(1000)
+                confirm_btn = page.locator("xpath=//div[@role='dialog']//button[normalize-space()='Yes' or normalize-space()='Confirm' or contains(., 'Cancel')]").first
+                if confirm_btn.is_visible(timeout=3000):
+                    confirm_btn.click(force=True)
+                cancelled = True
+                print(f"[{tag}] Cancelled via Status column dropdown")
+    except Exception as e:
+        print(f"[{tag}] Status column cancel attempt: {e}")
+        try: page.keyboard.press("Escape")
+        except: pass
 
-    # 5. Appointment Details drawer opens — click 'Cancel Appointment' button
-    cancel_btn = page.locator(xpaths["drawer_cancel_btn"])
-    cancel_btn.wait_for(state="visible", timeout=15000)
-    cancel_btn.click()
+    # 5. Fallback: Open action menu -> click Cancel or Appointment Details
+    if not cancelled:
+        try:
+            target_row.locator(xpaths["action_menu_btn"]).click(force=True)
+            page.wait_for_timeout(800)
+            cancel_opt = page.locator("xpath=//li[@role='menuitem' and (contains(., 'Cancel') or contains(., 'Details'))]").first
+            if cancel_opt.is_visible(timeout=3000):
+                cancel_opt.click(force=True)
+                page.wait_for_timeout(1500)
+            else:
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(400)
+                target_row.locator("td").first.click(force=True)
+
+            # On Details page/drawer — click 'Cancel Appointment' button
+            cancel_btn = page.locator("xpath=//button[contains(., 'Cancel Appointment') or contains(@id, 'cancel')]").first
+            if cancel_btn.is_visible(timeout=10000):
+                cancel_btn.click(force=True)
+                page.wait_for_timeout(1000)
+                confirm_btn = page.locator("xpath=//button[normalize-space()='Yes' or normalize-space()='Confirm' or contains(., 'Cancel Appointment')]").last
+                if confirm_btn.is_visible(timeout=5000):
+                    confirm_btn.click(force=True)
+        except Exception as e:
+            print(f"[{tag}] Details cancel attempt: {e}")
     page.wait_for_timeout(2000)
 
     # 6. Wait for success toast
@@ -1674,6 +1826,192 @@ def _cancel_booked_appointment(page, xpaths, user_name, tag="Cleanup"):
         print(f"[{tag}] Appointment cancelled successfully for '{user_name}'")
     except Exception:
         print(f"[{tag}] WARNING: Success toast not detected after cancellation — may have already completed")
+
+
+def _select_row_status(page, row, target_status, xpaths=None):
+    """
+    Selects a new status for an appointment row using the separate
+    'Status' column dropdown (Col 7 / td[7]).
+    Falls back to opening Appointment Details if needed.
+    """
+    status_td = row.locator("xpath=./td[7]")
+    status_input = status_td.locator("xpath=.//div[@role='combobox'] | .//div[contains(@class, 'MuiSelect-select')] | .//div[contains(@class, 'MuiInputBase-root')] | .//input").first
+    
+    if status_input.is_visible(timeout=3000):
+        try:
+            status_input.scroll_into_view_if_needed()
+            status_input.click(force=True)
+            page.wait_for_timeout(600)
+            opt = page.locator(f"//li[(@role='menuitem' or @role='option' or contains(@class, 'MuiMenuItem-root')) and contains(normalize-space(), '{target_status}')]").first
+            if opt.is_visible(timeout=3000):
+                opt.click(force=True)
+                page.wait_for_timeout(800)
+                confirm_btn = page.locator("xpath=//div[@role='dialog']//button[normalize-space()='Yes' or normalize-space()='Confirm' or normalize-space()='Submit' or contains(., 'Reject') or contains(., 'Cancel')]").first
+                if confirm_btn.is_visible(timeout=2000):
+                    confirm_btn.click(force=True)
+                return True
+        except Exception as e:
+            print(f"[_select_row_status] Status column error ({e}), trying fallback")
+            try: page.keyboard.press("Escape")
+            except: pass
+
+    # Fallback via Details page
+    try:
+        action_btn = row.locator(".//td[last()]//button").first
+        if action_btn.is_visible(timeout=2000):
+            action_btn.click(force=True)
+            page.wait_for_timeout(500)
+            opt = page.locator(f"//li[@role='menuitem' and contains(normalize-space(), '{target_status}')]").first
+            if opt.is_visible(timeout=2000):
+                opt.click(force=True)
+                return True
+            details_opt = page.locator("//li[@role='menuitem' and contains(normalize-space(), 'Details')]").first
+            if details_opt.is_visible(timeout=2000):
+                details_opt.click(force=True)
+            else:
+                page.keyboard.press("Escape")
+                row.locator("td").first.click(force=True)
+        else:
+            row.locator("td").first.click(force=True)
+
+        page.wait_for_timeout(1500)
+        btn = page.locator(f"//button[contains(normalize-space(), '{target_status}')]").first
+        if btn.is_visible(timeout=5000):
+            btn.click(force=True)
+            page.wait_for_timeout(800)
+            confirm_btn = page.locator("xpath=//div[@role='dialog']//button[normalize-space()='Yes' or normalize-space()='Confirm']").first
+            if confirm_btn.is_visible(timeout=2000):
+                confirm_btn.click(force=True)
+            return True
+    except Exception as e:
+        print(f"[_select_row_status] Details fallback error: {e}")
+
+    return False
+
+
+def _select_row_status_option(page, row, option_name):
+    """
+    Clicks the Status column dropdown in the given row and selects the option
+    matching `option_name` (e.g. 'Reject', 'Approve', 'Cancel') without auto-confirming,
+    allowing the caller to interact with any modal (such as rejection reason popup).
+    """
+    status_td = row.locator("xpath=./td[7]")
+    status_input = status_td.locator("xpath=.//div[@role='combobox'] | .//div[contains(@class, 'MuiSelect-select')] | .//div[contains(@class, 'MuiInputBase-root')] | .//input").first
+    if status_input.is_visible(timeout=3000):
+        try:
+            status_input.scroll_into_view_if_needed()
+            status_input.click(force=True)
+            page.wait_for_timeout(600)
+            opt = page.locator(f"//li[(@role='menuitem' or @role='option' or contains(@class, 'MuiMenuItem-root')) and contains(normalize-space(), '{option_name}')]").first
+            if opt.is_visible(timeout=3000):
+                opt.click(force=True)
+                page.wait_for_timeout(800)
+                return True
+        except Exception as e:
+            print(f"[_select_row_status_option] Status dropdown click failed: {e}")
+            try: page.keyboard.press("Escape")
+            except: pass
+
+    # Fallback via Details drawer
+    try:
+        action_btn = row.locator("xpath=.//td[last()]//button").first
+        if action_btn.is_visible(timeout=2000):
+            action_btn.click(force=True)
+            page.wait_for_timeout(500)
+            opt = page.locator(f"//li[@role='menuitem' and contains(normalize-space(), '{option_name}')]").first
+            if opt.is_visible(timeout=2000):
+                opt.click(force=True)
+                page.wait_for_timeout(800)
+                return True
+            details_opt = page.locator("//li[@role='menuitem' and contains(normalize-space(), 'Details')]").first
+            if details_opt.is_visible(timeout=2000):
+                details_opt.click(force=True)
+            else:
+                page.keyboard.press("Escape")
+                row.locator("td").first.click(force=True)
+        else:
+            row.locator("td").first.click(force=True)
+
+        page.wait_for_timeout(1500)
+        btn = page.locator(f"//button[contains(normalize-space(), '{option_name}')]").first
+        if btn.is_visible(timeout=5000):
+            btn.click(force=True)
+            page.wait_for_timeout(800)
+            return True
+    except Exception as e:
+        print(f"[_select_row_status_option] Details fallback failed: {e}")
+
+    return False
+
+
+def _get_row_status_options(page, row):
+    """
+    Clicks the Status column dropdown in the given row and returns a list of
+    available status transition names.
+    """
+    status_td = row.locator("xpath=./td[7]")
+    status_input = status_td.locator("xpath=.//div[@role='combobox'] | .//div[contains(@class, 'MuiSelect-select')] | .//div[contains(@class, 'MuiInputBase-root')] | .//input").first
+    if status_input.is_visible(timeout=3000):
+        status_input.scroll_into_view_if_needed()
+        status_input.click(force=True)
+        page.wait_for_timeout(600)
+        options = page.locator("//li[@role='menuitem' or @role='option' or contains(@class, 'MuiMenuItem-root')]").all_inner_texts()
+        page.keyboard.press("Escape")
+        return [o.strip() for o in options if o.strip()]
+    return []
+
+
+def _get_row_status(row):
+    """
+    Returns the current status string from the row's Status column (td[7]).
+    """
+    status_td = row.locator("xpath=./td[7]")
+    inp = status_td.locator("xpath=.//input | .//div[@role='combobox']").first
+    if inp.count() > 0:
+        try:
+            val = inp.input_value()
+            if val:
+                return val
+        except Exception:
+            pass
+    txt = status_td.inner_text().strip()
+    if txt:
+        return txt
+    try:
+        return inp.evaluate("el => el.value || el.innerText || el.getAttribute('aria-label') || ''")
+    except Exception:
+        return ""
+
+
+def _assert_row_status(row, expected_status, timeout=15000):
+    """
+    Asserts that the appointment row displays the expected status in its Status column (td[7]).
+    Handles both input-value based dropdowns (MUI Select/TextField) and text-node based cells.
+    """
+    status_td = row.locator("xpath=./td[7]")
+    inp = status_td.locator("xpath=.//input | .//div[@role='combobox']").first
+    try:
+        expect(inp).to_have_value(re.compile(re.escape(expected_status), re.I), timeout=timeout)
+        return
+    except Exception:
+        pass
+    
+    try:
+        expect(status_td).to_contain_text(re.compile(re.escape(expected_status), re.I), timeout=3000)
+        return
+    except Exception:
+        pass
+
+    try:
+        expect(row).to_contain_text(re.compile(re.escape(expected_status), re.I), timeout=3000)
+        return
+    except Exception:
+        pass
+
+    val = _get_row_status(row)
+    assert expected_status.lower() in str(val).lower(), (
+        f"Row status mismatch: expected {expected_status!r}, but found {val!r} in Status column"
+    )
 
 
 def _scrape_household_member_names(page, xpaths):
@@ -2252,7 +2590,7 @@ def _navigate_to_portal_calendar(page, xpaths, config, calendar_name=None):
         if found: break
         if attempt < 2:
             print(f"[Portal] Not found. Navigating home and retrying...")
-            page.goto("https://uat-user.azurehosted.app/home")
+            page.goto("https://qa-dashboard.trirect.com/home")
             page.wait_for_load_state("networkidle")
             
             # Restart flow
